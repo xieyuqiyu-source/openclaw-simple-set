@@ -1,0 +1,257 @@
+{
+  "meta": {
+    "lastTouchedVersion": "2026.3.2",
+    "lastTouchedAt": "2026-03-04T06:16:41.973Z"
+  },
+  "wizard": {
+    "lastRunAt": "2026-03-04T04:20:24.641Z",
+    "lastRunVersion": "2026.3.2",
+    "lastRunCommand": "onboard",
+    "lastRunMode": "local"
+  },
+  "auth": {
+    "profiles": {
+      "minimax-portal:default": {
+        "provider": "minimax-portal",
+        "mode": "oauth"
+      }
+    }
+  },
+  "models": {
+    "providers": {
+      "minimax-portal": {
+        "baseUrl": "https://api.minimaxi.com/anthropic",
+        "apiKey": "minimax-oauth",
+        "api": "anthropic-messages",
+        "models": [
+          {
+            "id": "MiniMax-M2.5",
+            "name": "MiniMax M2.5",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 200000,
+            "maxTokens": 8192
+          },
+          {
+            "id": "MiniMax-M2.5-highspeed",
+            "name": "MiniMax M2.5 Highspeed",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 200000,
+            "maxTokens": 8192
+          },
+          {
+            "id": "MiniMax-M2.5-Lightning",
+            "name": "MiniMax M2.5 Lightning",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 200000,
+            "maxTokens": 8192
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "minimax-portal/MiniMax-M2.5"
+      },
+      "models": {
+        "minimax-portal/MiniMax-M2.5": {
+          "alias": "minimax-m2.5"
+        },
+        "minimax-portal/MiniMax-M2.5-highspeed": {
+          "alias": "minimax-m2.5-highspeed"
+        },
+        "minimax-portal/MiniMax-M2.5-Lightning": {
+          "alias": "minimax-m2.5-lightning"
+        }
+      },
+      "workspace": "/root/.openclaw/workspace",
+      "compaction": {
+        "mode": "safeguard"
+      },
+      "maxConcurrent": 4,
+      "subagents": {
+        "maxConcurrent": 8
+      }
+    },
+    "list": [
+      {
+        "id": "main",
+        "name": "主智能体",
+        "workspace": "/root/.openclaw/workspace",
+        "agentDir": "/root/.openclaw/agents/main/agent"
+      },
+      {
+        "id": "admin_agent",
+        "name": "管理员",
+        "workspace": "/root/.openclaw/workspace-admin",
+        "agentDir": "/root/.openclaw/agents/admin_agent/agent"
+      },
+      {
+        "id": "xieyuqi_agent",
+        "name": "谢雨奇智能体",
+        "workspace": "/root/.openclaw/workspace-xieyuqi",
+        "agentDir": "/root/.openclaw/agents/xieyuqi_agent/agent"
+      },
+      {
+        "id": "web_agent",
+        "name": "玄枢前端工程师",
+        "workspace": "/root/.openclaw/workspace-web",
+        "agentDir": "/root/.openclaw/agents/web_agent/agent"
+      }
+    ]
+  },
+  "tools": {
+    "profile": "messaging"
+  },
+  "bindings": [
+    {
+      "comment": "玄枢管理员专门对接 主智能体",
+      "agentId": "main",
+      "match": {
+        "channel": "feishu",
+        "accountId": "main_bot"
+      }
+    },{
+      "comment": "玄枢技术主管专门对接 管理员智能体",
+      "agentId": "admin_agent",
+      "match": {
+        "channel": "feishu",
+        "accountId": "admin_bot"
+      }
+    },{
+      "comment": "玄枢谢雨奇 专门对接 谢雨奇智能体",
+      "agentId": "xieyuqi_agent",
+      "match": {
+        "channel": "feishu",
+        "accountId": "xieyuqi_bot"
+      }
+    },{
+      "comment": "玄枢前端工程师专门对接 前端智能体",
+      "agentId": "web_agent",
+      "match": {
+        "channel": "feishu",
+        "accountId": "web_bot"
+      }
+    }
+  ],
+  "messages": {
+    "ackReactionScope": "group-mentions"
+  },
+  "commands": {
+    "native": "auto",
+    "nativeSkills": "auto",
+    "restart": true,
+    "ownerDisplay": "raw"
+  },
+  "session": {
+    "dmScope": "per-channel-peer"
+  },
+  "channels": {
+    "feishu": {
+      "enabled": true,
+      "dmPolicy": "open",
+      "accounts": {
+        "main_bot": {
+          "name": "主管理员",
+          "appId": "cli_a92d012bf578dced",
+          "appSecret": "dca45Pa63cvTeSdnwqBRUflJxNkbyLPZ"
+        },
+        "admin_bot": {
+          "name": "玄枢管理员",
+          "appId": "cli_a92d623c35f85cc5",
+          "appSecret": "RUA5AwB6JUdsSHxPdhhVaeTGbDxQCOPm"
+        },
+        "xieyuqi_bot": {
+          "name": "谢雨奇智能体",
+          "appId": "cli_a92d2e653cb99cd6",
+          "appSecret": "y8SI2HU0A8CW5PPDr5ivJgncDleswNSh"
+        },
+        "web_bot": {
+          "name": "玄枢前端工程师",
+          "appId": "cli_a92d637768f99cb0",
+          "appSecret": "5yzBnRAUzjCar9pV7DUvuhrUr24xEdhz"
+        }
+      },
+      "connectionMode": "websocket",
+      "domain": "feishu",
+      "groupPolicy": "open"
+    }
+  },
+  "gateway": {
+    "port": 18789,
+    "mode": "local",
+    "bind": "loopback",
+    "auth": {
+      "mode": "token",
+      "token": "7254988fb571de434c0392ac152a9c60f3e26d1e86610bc5"
+    },
+    "tailscale": {
+      "mode": "off",
+      "resetOnExit": false
+    },
+    "nodes": {
+      "denyCommands": [
+        "camera.snap",
+        "camera.clip",
+        "screen.record",
+        "contacts.add",
+        "calendar.add",
+        "reminders.add",
+        "sms.send"
+      ]
+    }
+  },
+  "plugins": {
+    "entries": {
+      "minimax-portal-auth": {
+        "enabled": true
+      },
+      "feishu": {
+        "enabled": true
+      }
+    },
+    "installs": {
+      "feishu": {
+        "source": "npm",
+        "spec": "@openclaw/feishu",
+        "installPath": "/root/.openclaw/extensions/feishu",
+        "version": "2026.3.2",
+        "resolvedName": "@openclaw/feishu",
+        "resolvedVersion": "2026.3.2",
+        "resolvedSpec": "@openclaw/feishu@2026.3.2",
+        "integrity": "sha512-CpwjmLCS8gpZ5fFCRiEA+1i/L+E73Vhz5//TiwQjWJOtVPZEu44db294g3HUR6nB5L0IEpZgKU/JU69HgYl77w==",
+        "shasum": "ad77e27633b480f5c815e1922252a2f07c1765bd",
+        "resolvedAt": "2026-03-04T05:02:35.067Z",
+        "installedAt": "2026-03-04T05:02:36.710Z"
+      }
+    }
+  }
+}
