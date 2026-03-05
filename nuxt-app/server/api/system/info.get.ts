@@ -1,14 +1,12 @@
 import { defineEventHandler } from 'h3'
 import os from 'os'
 import fs from 'fs'
-import path from 'path'
+import { resolveOpenclawPaths } from '../../utils/openclaw'
 
 export default defineEventHandler(() => {
   const platform = os.platform()
   const osType = platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux' : platform
-  const homeDir = os.homedir()
-  const openclawDir = path.join(homeDir, '.openclaw')
-  const configFile = path.join(openclawDir, 'openclaw.json')
+  const { homeDir, openclawDir, configFile } = resolveOpenclawPaths()
 
   return {
     success: true,

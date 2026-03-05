@@ -1,13 +1,12 @@
 import { defineEventHandler, readBody, createError } from 'h3'
-import os from 'os'
 import fs from 'fs'
 import path from 'path'
+import { resolveOpenclawPaths, readOpenclawConfig, getTokenFromHeader, getSavedGatewayToken } from '../../utils/openclaw'
 
 export default defineEventHandler(async (event) => {
-  const token = event.headers.get('authorization')?.replace('Bearer ', '')?.trim()
-
-  const configFile = path.join(os.homedir(), '.openclaw', 'openclaw.json')
-  const backupFile = path.join(os.homedir(), '.openclaw', 'openclaw.json.bak')
+  const token = getTokenFromHeader(event)
+  const { openclawDir, configFile } = resolveOpenclawPaths()
+  const backupFile = path.join(openclawDir, 'openclaw.json.bak')
 
   if (!fs.existsSync(configFile)) {
     throw createError({ statusCode: 404, message: 'openclaw.json 不存在' })
@@ -15,12 +14,12 @@ export default defineEventHandler(async (event) => {
 
   let currentConfig: Record<string, unknown>
   try {
-    currentConfig = JSON.parse(fs.readFileSync(configFile, 'utf-8'))
+    currentConfig = readOpenclawConfig(configFile)
   } catch {
     throw createError({ statusCode: 500, message: '当前配置文件解析失败' })
   }
 
-  const savedToken = currentConfig?.gateway?.auth?.token as string
+  const savedToken = getSavedGatewayToken(currentConfig)
   if (savedToken && token !== savedToken) {
     throw createError({ statusCode: 401, message: '未授权' })
   }

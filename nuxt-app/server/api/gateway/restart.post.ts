@@ -1,20 +1,19 @@
 import { defineEventHandler, createError } from 'h3'
-import os from 'os'
 import fs from 'fs'
-import path from 'path'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
+import { resolveOpenclawPaths, readOpenclawConfig, getTokenFromHeader, getSavedGatewayToken } from '../../utils/openclaw'
 
 const execFileAsync = promisify(execFile)
 
 export default defineEventHandler(async (event) => {
-  const token = event.headers.get('authorization')?.replace('Bearer ', '')?.trim()
+  const token = getTokenFromHeader(event)
 
-  const configFile = path.join(os.homedir(), '.openclaw', 'openclaw.json')
+  const { configFile } = resolveOpenclawPaths()
   if (fs.existsSync(configFile)) {
     try {
-      const config = JSON.parse(fs.readFileSync(configFile, 'utf-8'))
-      const savedToken = config?.gateway?.auth?.token as string
+      const config = readOpenclawConfig(configFile)
+      const savedToken = getSavedGatewayToken(config)
       if (savedToken && token !== savedToken) {
         throw createError({ statusCode: 401, message: '未授权' })
       }

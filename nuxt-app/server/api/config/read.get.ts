@@ -1,12 +1,10 @@
 import { defineEventHandler, createError } from 'h3'
-import os from 'os'
 import fs from 'fs'
-import path from 'path'
+import { resolveOpenclawPaths, readOpenclawConfig, getTokenFromHeader, getSavedGatewayToken } from '../../utils/openclaw'
 
 export default defineEventHandler((event) => {
-  const token = event.headers.get('authorization')?.replace('Bearer ', '')?.trim()
-
-  const configFile = path.join(os.homedir(), '.openclaw', 'openclaw.json')
+  const token = getTokenFromHeader(event)
+  const { configFile } = resolveOpenclawPaths()
 
   if (!fs.existsSync(configFile)) {
     throw createError({ statusCode: 404, message: 'openclaw.json 不存在' })
@@ -14,12 +12,12 @@ export default defineEventHandler((event) => {
 
   let config: Record<string, unknown>
   try {
-    config = JSON.parse(fs.readFileSync(configFile, 'utf-8'))
+    config = readOpenclawConfig(configFile)
   } catch {
     throw createError({ statusCode: 500, message: '配置文件解析失败' })
   }
 
-  const savedToken = config?.gateway?.auth?.token as string
+  const savedToken = getSavedGatewayToken(config)
   if (savedToken && token !== savedToken) {
     throw createError({ statusCode: 401, message: '未授权' })
   }

@@ -1,11 +1,16 @@
 <template>
   <div class="max-w-4xl mx-auto space-y-8">
-    <div>
-      <h1 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-        <UIcon name="i-heroicons-cpu-chip" class="text-primary-500" />
-        Agents
-      </h1>
-      <p class="text-sm text-gray-500 mt-1">当前已配置的 Agent 列表（只读）</p>
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <UIcon name="i-heroicons-cpu-chip" class="text-primary-500" />
+          Agents
+        </h1>
+        <p class="text-sm text-gray-500 mt-1">查看并创建 Agent（调用 openclaw 官方命令）</p>
+      </div>
+      <UButton color="primary" icon="i-heroicons-plus" @click="openCreateModal">
+        创建 Agent
+      </UButton>
     </div>
 
     <div v-if="loading" class="flex justify-center py-16">
@@ -83,11 +88,41 @@
         </div>
       </div>
     </template>
+
+    <UModal v-model:open="showCreateModal">
+      <template #content>
+        <div class="p-6 space-y-4">
+          <h3 class="text-base font-semibold text-gray-900 dark:text-white">创建 Agent</h3>
+          <UFormField label="Agent ID" hint="仅支持字母、数字、下划线、中划线">
+            <UInput v-model="newAgent.id" placeholder="如: web_agent" class="w-full" />
+          </UFormField>
+          <UFormField label="显示名称（可选）" hint="不填时由 openclaw 使用默认名称">
+            <UInput v-model="newAgent.name" placeholder="如: 前端工程师 Agent" class="w-full" />
+          </UFormField>
+          <UFormField label="Workspace（可选）" :hint="`不填默认: ${suggestedWorkspace}`">
+            <UInput v-model="newAgent.workspace" placeholder="留空自动生成" class="w-full" />
+          </UFormField>
+          <UFormField label="Agent Dir（可选）" :hint="`不填默认: ${suggestedAgentDir}`">
+            <UInput v-model="newAgent.agentDir" placeholder="留空自动生成" class="w-full" />
+          </UFormField>
+          <UFormField label="模型（可选）" hint="例如 minimax-portal/MiniMax-M2.5">
+            <UInput v-model="newAgent.model" placeholder="留空使用默认模型" class="w-full" />
+          </UFormField>
+          <UAlert v-if="createError" color="error" :description="createError" />
+          <div class="flex justify-end gap-3">
+            <UButton color="neutral" variant="ghost" :disabled="creating" @click="showCreateModal = false">取消</UButton>
+            <UButton color="primary" :loading="creating" @click="createAgent">创建</UButton>
+          </div>
+        </div>
+      </template>
+    </UModal>
+
+    <UNotifications />
   </div>
 </template>
 
 <script setup lang="ts">
-import { apiGet } from '~/composables/useApi'
+import { apiGet, apiPost } from '~/composables/useApi'
 
 interface Agent {
   id: string
@@ -104,9 +139,47 @@ interface Binding {
 interface ApiResponse<T> { success: boolean; data: T }
 
 const loading = ref(true)
+const creating = ref(false)
+const showCreateModal = ref(false)
+const createError = ref('')
 const agentList = ref<Agent[]>([])
 const defaults = ref<Record<string, unknown>>({})
 const bindings = ref<Binding[]>([])
+const openclawDir = ref('~/.openclaw')
+const toast = useToast()
+const newAgent = reactive({
+  id: '',
+  name: '',
+  workspace: '',
+  agentDir: '',
+  model: ''
+})
+
+const suggestedWorkspace = computed(() => {
+  const id = newAgent.id.trim()
+  if (!id) return `${openclawDir.value}/workspace-<agent-id>`
+  return `${openclawDir.value}/${id === 'main' ? 'workspace' : `workspace-${id}`}`
+})
+
+const suggestedAgentDir = computed(() => {
+  const id = newAgent.id.trim() || '<agent-id>'
+  return `${openclawDir.value}/agents/${id}/agent`
+})
+
+function openCreateModal() {
+  createError.value = ''
+  newAgent.id = ''
+  newAgent.name = ''
+  newAgent.workspace = ''
+  newAgent.agentDir = ''
+  newAgent.model = ''
+  showCreateModal.value = true
+}
+
+function getErrorMessage(err: unknown) {
+  const e = err as { data?: { message?: string }; message?: string }
+  return e?.data?.message || e?.message || '创建失败'
+}
 
 function getBoundBot(agentId: string) {
   const b = bindings.value.find(b => b.agentId === agentId)
@@ -116,13 +189,44 @@ function getBoundBot(agentId: string) {
 async function load() {
   loading.value = true
   try {
-    const res = await apiGet<ApiResponse<Record<string, unknown>>>('/api/config/read')
+    const [res, system] = await Promise.all([
+      apiGet<ApiResponse<Record<string, unknown>>>('/api/config/read'),
+      apiGet<ApiResponse<{ openclawDir: string }>>('/api/system/info')
+    ])
     const agents = res.data?.agents as Record<string, unknown>
     agentList.value = (agents?.list as Agent[]) ?? []
     defaults.value = (agents?.defaults as Record<string, unknown>) ?? {}
     bindings.value = (res.data?.bindings as Binding[]) ?? []
+    openclawDir.value = system.data?.openclawDir || openclawDir.value
   } catch { /* ignore */ } finally {
     loading.value = false
+  }
+}
+
+async function createAgent() {
+  const id = newAgent.id.trim()
+  if (!id) {
+    createError.value = 'Agent ID 不能为空'
+    return
+  }
+
+  creating.value = true
+  createError.value = ''
+  try {
+    await apiPost<ApiResponse<{ agent: Agent }>>('/api/agents/create', {
+      id,
+      name: newAgent.name.trim() || undefined,
+      workspace: newAgent.workspace.trim() || undefined,
+      agentDir: newAgent.agentDir.trim() || undefined,
+      model: newAgent.model.trim() || undefined
+    })
+    showCreateModal.value = false
+    toast.add({ title: '创建成功', description: `Agent ${id} 已创建`, color: 'success' })
+    await load()
+  } catch (err: unknown) {
+    createError.value = getErrorMessage(err)
+  } finally {
+    creating.value = false
   }
 }
 
