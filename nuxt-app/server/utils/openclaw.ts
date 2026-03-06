@@ -19,22 +19,64 @@ function toAbsolutePath(rawPath: string, homeDir: string): string {
   return path.resolve(expandHomePath(rawPath, homeDir))
 }
 
-export function resolveOpenclawPaths() {
-  const homeDir = os.homedir()
+function uniquePaths(paths: string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const p of paths) {
+    if (!p || seen.has(p)) continue
+    seen.add(p)
+    result.push(p)
+  }
+  return result
+}
+
+function buildConfigCandidates(homeDir: string): string[] {
   const stateDirEnv = normalizeEnvPath(process.env.OPENCLAW_STATE_DIR)
   const configPathEnv = normalizeEnvPath(process.env.OPENCLAW_CONFIG_PATH)
+  const envHome = normalizeEnvPath(process.env.HOME)
+  const sudoUser = normalizeEnvPath(process.env.SUDO_USER)
+  const xdgConfigHome = normalizeEnvPath(process.env.XDG_CONFIG_HOME)
 
-  const openclawDir = stateDirEnv
-    ? toAbsolutePath(stateDirEnv, homeDir)
-    : configPathEnv
-      ? path.dirname(toAbsolutePath(configPathEnv, homeDir))
-      : path.join(homeDir, '.openclaw')
+  const candidates: string[] = []
 
-  const configFile = configPathEnv
-    ? toAbsolutePath(configPathEnv, homeDir)
-    : path.join(openclawDir, 'openclaw.json')
+  if (configPathEnv) {
+    candidates.push(toAbsolutePath(configPathEnv, homeDir))
+  }
 
-  return { homeDir, openclawDir, configFile }
+  if (stateDirEnv) {
+    candidates.push(path.join(toAbsolutePath(stateDirEnv, homeDir), 'openclaw.json'))
+  }
+
+  candidates.push(path.join(homeDir, '.openclaw', 'openclaw.json'))
+
+  if (envHome) {
+    candidates.push(path.join(toAbsolutePath(envHome, homeDir), '.openclaw', 'openclaw.json'))
+  }
+
+  if (xdgConfigHome) {
+    candidates.push(path.join(toAbsolutePath(xdgConfigHome, homeDir), 'openclaw', 'openclaw.json'))
+  }
+
+  // Linux + sudo 时，进程常驻用户可能是 root，但真实配置在发起 sudo 的用户目录里。
+  if (process.platform === 'linux' && sudoUser && sudoUser !== 'root') {
+    candidates.push(path.join('/home', sudoUser, '.openclaw', 'openclaw.json'))
+  }
+
+  if (process.platform === 'linux') {
+    candidates.push('/root/.openclaw/openclaw.json')
+  }
+
+  return uniquePaths(candidates.map((p) => path.resolve(p)))
+}
+
+export function resolveOpenclawPaths() {
+  const homeDir = os.homedir()
+  const candidates = buildConfigCandidates(homeDir)
+  const matchedConfigFile = candidates.find((candidate) => fs.existsSync(candidate))
+  const configFile = matchedConfigFile ?? candidates[0] ?? path.join(homeDir, '.openclaw', 'openclaw.json')
+  const openclawDir = path.dirname(configFile)
+
+  return { homeDir, openclawDir, configFile, configCandidates: candidates }
 }
 
 export function readOpenclawConfig(configFile: string): Record<string, unknown> {

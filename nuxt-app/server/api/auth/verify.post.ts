@@ -10,10 +10,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: 'Token 不能为空' })
   }
 
-  const { configFile } = resolveOpenclawPaths()
+  const { configFile, configCandidates } = resolveOpenclawPaths()
 
   if (!fs.existsSync(configFile)) {
-    throw createError({ statusCode: 404, message: '未找到 openclaw.json 配置文件' })
+    const searched = configCandidates?.join(' | ') || configFile
+    throw createError({ statusCode: 404, message: `未找到 openclaw.json 配置文件（已查找：${searched}）` })
   }
 
   let config: Record<string, unknown>
