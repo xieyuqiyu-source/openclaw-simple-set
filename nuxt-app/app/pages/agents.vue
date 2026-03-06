@@ -80,6 +80,16 @@
                 </div>
               </div>
             </div>
+            <UButton
+              color="error"
+              variant="soft"
+              icon="i-heroicons-trash"
+              size="xs"
+              class="shrink-0"
+              @click="openDeleteModal(agent)"
+            >
+              删除
+            </UButton>
           </div>
         </UCard>
 
@@ -117,6 +127,63 @@
       </template>
     </UModal>
 
+    <UModal v-model:open="showDeleteModal">
+      <template #content>
+        <div class="p-6 space-y-4">
+          <h3 class="text-base font-semibold text-gray-900 dark:text-white">删除 Agent</h3>
+          <p class="text-sm text-gray-600">
+            目标:
+            <span class="font-medium text-gray-900">{{ deletingAgent?.name }} ({{ deletingAgent?.id }})</span>
+          </p>
+          <p class="text-xs text-gray-500">将执行官方命令并返回原始日志：</p>
+          <code class="block text-xs bg-gray-100 dark:bg-gray-800 rounded px-2 py-1">{{ deleteCommand || '-' }}</code>
+
+          <div v-if="deleteLogs" class="space-y-2">
+            <p class="text-xs text-gray-500">命令日志</p>
+            <pre class="bg-gray-100 dark:bg-gray-800 rounded p-3 text-xs max-h-64 overflow-auto whitespace-pre-wrap">{{ deleteLogs }}</pre>
+          </div>
+
+          <UAlert v-if="deleteError" color="error" :description="deleteError" />
+          <UAlert v-if="deleteStatus === 'done'" color="success" description="删除完成" />
+
+          <UAlert
+            v-if="deleteStatus === 'awaiting_input'"
+            color="warning"
+            :description="deleteWaitingLabel || '命令等待你的确认输入'"
+          />
+
+          <div class="flex justify-end gap-3">
+            <UButton color="neutral" variant="ghost" :disabled="deleting" @click="closeDeleteModal">关闭</UButton>
+            <UButton
+              v-if="!deleteSessionId"
+              color="error"
+              :loading="deleting"
+              @click="startDeleteFlow"
+            >
+              执行删除命令
+            </UButton>
+            <UButton
+              v-if="deleteStatus === 'awaiting_input'"
+              color="error"
+              :loading="deleting"
+              @click="sendDeleteAction('confirm')"
+            >
+              确认删除 (y)
+            </UButton>
+            <UButton
+              v-if="deleteStatus === 'awaiting_input'"
+              color="neutral"
+              variant="soft"
+              :loading="deleting"
+              @click="sendDeleteAction('cancel')"
+            >
+              取消 (n)
+            </UButton>
+          </div>
+        </div>
+      </template>
+    </UModal>
+
     <UNotifications />
   </div>
 </template>
@@ -142,6 +209,16 @@ const loading = ref(true)
 const creating = ref(false)
 const showCreateModal = ref(false)
 const createError = ref('')
+const deleting = ref(false)
+const showDeleteModal = ref(false)
+const deleteError = ref('')
+const deleteSessionId = ref('')
+const deleteCommand = ref('')
+const deleteLogs = ref('')
+const deleteStatus = ref<'running' | 'awaiting_input' | 'done' | 'error' | ''>('')
+const deleteWaitingLabel = ref('')
+const deletingAgent = ref<Agent | null>(null)
+let deletePollingTimer: ReturnType<typeof setInterval> | null = null
 const agentList = ref<Agent[]>([])
 const defaults = ref<Record<string, unknown>>({})
 const bindings = ref<Binding[]>([])
@@ -181,6 +258,35 @@ function getErrorMessage(err: unknown) {
   return e?.data?.message || e?.message || '创建失败'
 }
 
+function clearDeletePolling() {
+  if (deletePollingTimer) {
+    clearInterval(deletePollingTimer)
+    deletePollingTimer = null
+  }
+}
+
+function resetDeleteState() {
+  deleting.value = false
+  deleteError.value = ''
+  deleteSessionId.value = ''
+  deleteCommand.value = ''
+  deleteLogs.value = ''
+  deleteStatus.value = ''
+  deleteWaitingLabel.value = ''
+}
+
+function openDeleteModal(agent: Agent) {
+  clearDeletePolling()
+  resetDeleteState()
+  deletingAgent.value = agent
+  showDeleteModal.value = true
+}
+
+function closeDeleteModal() {
+  clearDeletePolling()
+  showDeleteModal.value = false
+}
+
 function getBoundBot(agentId: string) {
   const b = bindings.value.find(b => b.agentId === agentId)
   return b?.match?.accountId ?? null
@@ -200,6 +306,92 @@ async function load() {
     openclawDir.value = system.data?.openclawDir || openclawDir.value
   } catch { /* ignore */ } finally {
     loading.value = false
+  }
+}
+
+interface DeleteStartResponse {
+  success: boolean
+  data: {
+    sessionId: string
+    command: string
+    status: 'running' | 'awaiting_input' | 'done' | 'error'
+  }
+}
+
+interface DeleteStatusResponse {
+  success: boolean
+  data: {
+    status: 'running' | 'awaiting_input' | 'done' | 'error'
+    logs: string
+    error: string
+    waitingInputLabel: string
+    exitCode: number | null
+  }
+}
+
+async function pollDeleteStatus() {
+  if (!deleteSessionId.value) return
+  try {
+    const res = await apiGet<DeleteStatusResponse>(`/api/agents/delete/status?sessionId=${encodeURIComponent(deleteSessionId.value)}`)
+    deleteLogs.value = res.data.logs || ''
+    deleteStatus.value = res.data.status
+    deleteWaitingLabel.value = res.data.waitingInputLabel || ''
+    deleteError.value = res.data.error || ''
+
+    if (res.data.status === 'done') {
+      clearDeletePolling()
+      toast.add({ title: '删除完成', description: `Agent ${deletingAgent.value?.id ?? ''} 已删除`, color: 'success' })
+      await load()
+    }
+    if (res.data.status === 'error') {
+      clearDeletePolling()
+      if (!deleteError.value) {
+        deleteError.value = '删除失败'
+      }
+    }
+  } catch (err: unknown) {
+    clearDeletePolling()
+    deleteError.value = getErrorMessage(err)
+  }
+}
+
+async function startDeleteFlow() {
+  if (!deletingAgent.value) return
+  deleting.value = true
+  deleteError.value = ''
+  try {
+    const res = await apiPost<DeleteStartResponse>('/api/agents/delete/start', { agentId: deletingAgent.value.id })
+    deleteSessionId.value = res.data.sessionId
+    deleteCommand.value = res.data.command
+    deleteStatus.value = res.data.status
+    await pollDeleteStatus()
+    clearDeletePolling()
+    deletePollingTimer = setInterval(() => {
+      void pollDeleteStatus()
+    }, 1200)
+  } catch (err: unknown) {
+    deleteError.value = getErrorMessage(err)
+  } finally {
+    deleting.value = false
+  }
+}
+
+async function sendDeleteAction(action: 'confirm' | 'cancel') {
+  if (!deleteSessionId.value) return
+  deleting.value = true
+  deleteError.value = ''
+  try {
+    await apiPost('/api/agents/delete/respond', {
+      sessionId: deleteSessionId.value,
+      action
+    })
+    deleteStatus.value = 'running'
+    deleteWaitingLabel.value = ''
+    await pollDeleteStatus()
+  } catch (err: unknown) {
+    deleteError.value = getErrorMessage(err)
+  } finally {
+    deleting.value = false
   }
 }
 
@@ -231,4 +423,7 @@ async function createAgent() {
 }
 
 onMounted(load)
+onBeforeUnmount(() => {
+  clearDeletePolling()
+})
 </script>

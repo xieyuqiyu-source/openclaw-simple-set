@@ -250,25 +250,6 @@
       </div>
     </template>
 
-    <!-- 保存成功提示 Modal -->
-    <UModal v-model:open="showSavedModal">
-      <template #content>
-        <div class="p-6 space-y-4">
-          <div class="flex items-center gap-3">
-            <UIcon name="i-heroicons-check-circle" class="text-green-500 w-6 h-6" />
-            <h3 class="text-base font-semibold text-gray-900 dark:text-white">配置已保存</h3>
-          </div>
-          <p class="text-sm text-gray-500">openclaw.json 已更新，原文件已备份为 openclaw.json.bak</p>
-          <div class="flex justify-end gap-3">
-            <UButton color="neutral" variant="ghost" @click="showSavedModal = false">关闭</UButton>
-            <UButton color="warning" icon="i-heroicons-arrow-path" @click="restartAfterSave">
-              立即重启 Gateway
-            </UButton>
-          </div>
-        </div>
-      </template>
-    </UModal>
-
     <!-- 新增 Bot Modal -->
     <UModal v-model:open="showAddBotModal">
       <template #content>
@@ -361,7 +342,6 @@ const toast = useToast()
 const loading = ref(true)
 const saving = ref(false)
 const systemOk = ref(false)
-const showSavedModal = ref(false)
 const showAddBotModal = ref(false)
 
 const rawConfig = ref<OpenclawConfig>({})
@@ -582,18 +562,12 @@ async function saveConfig() {
 
     await apiPost('/api/config/save', payload)
     rawConfig.value = payload
-    showSavedModal.value = true
+    toast.add({ title: '配置已保存', color: 'success', duration: 3000 })
   } catch (e: unknown) {
     toast.add({ title: '保存失败', description: (e as Error)?.message ?? '写入文件失败', color: 'error' })
   } finally {
     saving.value = false
   }
-}
-
-async function restartAfterSave() {
-  showSavedModal.value = false
-  // 跳转到首页并触发重启
-  await navigateTo('/')
 }
 
 onMounted(loadConfig)
