@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-4xl mx-auto space-y-8">
+  <div class="max-w-7xl mx-auto space-y-8">
     <!-- 页面标题 -->
     <div class="flex items-center justify-between">
       <div>
@@ -34,217 +34,244 @@
     />
 
     <template v-else>
-      <!-- ① 基础配置 -->
-      <UCard>
-        <template #header>
-          <div class="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
-            <UIcon name="i-heroicons-adjustments-horizontal" class="text-primary-500 w-5 h-5" />
-            基础配置
+      <div class="space-y-6">
+        <div class="rounded-2xl border border-gray-200/70 dark:border-gray-800 bg-white/80 dark:bg-gray-900/70 p-2">
+          <div class="grid grid-cols-2 gap-2">
+            <UButton
+              :color="activeTab === 'global' ? 'primary' : 'neutral'"
+              :variant="activeTab === 'global' ? 'solid' : 'ghost'"
+              icon="i-heroicons-adjustments-horizontal"
+              block
+              @click="activeTab = 'global'"
+            >
+              全局配置
+            </UButton>
+            <UButton
+              :color="activeTab === 'bots' ? 'primary' : 'neutral'"
+              :variant="activeTab === 'bots' ? 'solid' : 'ghost'"
+              icon="i-heroicons-user-group"
+              block
+              @click="activeTab = 'bots'"
+            >
+              Bot 账号管理
+            </UButton>
           </div>
-        </template>
-        <div class="grid grid-cols-2 gap-6 items-start">
-          <UFormField label="启用飞书">
-            <div class="flex items-center gap-3 mt-1">
-              <USwitch v-model="feishuGlobal.enabled" size="md" />
-              <span class="text-sm text-gray-500">{{ feishuGlobal.enabled ? '已启用' : '已禁用' }}</span>
-            </div>
-          </UFormField>
-          <UFormField label="域名">
-            <USelect v-model="feishuGlobal.domain" :items="domainOptions" class="w-full" />
-          </UFormField>
-          <UFormField label="连接模式">
-            <USelect v-model="feishuGlobal.connectionMode" :items="connectionModeOptions" class="w-full" />
-          </UFormField>
-          <UFormField label="默认出站账号" hint="多 Bot 时指定默认 accountId">
-            <UInput v-model="feishuGlobal.defaultAccount" placeholder="如 main_bot" class="w-full" />
-          </UFormField>
-          <template v-if="feishuGlobal.connectionMode === 'webhook'">
-            <UFormField label="Verification Token" hint="Webhook 模式必填">
-              <UInput v-model="feishuGlobal.verificationToken" type="password" class="w-full" placeholder="校验令牌" />
-            </UFormField>
-            <UFormField label="Webhook 监听地址" hint="默认 127.0.0.1">
-              <UInput v-model="feishuGlobal.webhookHost" class="w-full" placeholder="127.0.0.1" />
-            </UFormField>
-            <UFormField label="Webhook 端口" hint="默认 3000">
-              <UInput v-model="feishuGlobal.webhookPort" type="number" class="w-full" placeholder="3000" />
-            </UFormField>
-            <UFormField label="Webhook 路径" hint="默认 /feishu/events">
-              <UInput v-model="feishuGlobal.webhookPath" class="w-full" placeholder="/feishu/events" />
-            </UFormField>
-          </template>
-        </div>
-      </UCard>
-
-      <!-- ② 访问控制 -->
-      <UCard>
-        <template #header>
-          <div class="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
-            <UIcon name="i-heroicons-shield-check" class="text-primary-500 w-5 h-5" />
-            访问控制
-          </div>
-        </template>
-        <div class="grid grid-cols-2 gap-6 items-start">
-          <UFormField label="私聊策略 (dmPolicy)">
-            <USelect v-model="feishuGlobal.dmPolicy" :items="dmPolicyOptions" class="w-full" />
-          </UFormField>
-          <UFormField label="群组策略 (groupPolicy)">
-            <USelect v-model="feishuGlobal.groupPolicy" :items="groupPolicyOptions" class="w-full" />
-          </UFormField>
-          <UFormField label="私聊白名单 (allowFrom)" hint="open_id 列表，逗号分隔；* 表示允许所有人" class="col-span-2">
-            <UInput v-model="feishuGlobal.allowFromRaw" class="w-full" placeholder="ou_xxx, ou_yyy，或填 * 允许所有人" />
-          </UFormField>
-          <UFormField
-            v-if="feishuGlobal.groupPolicy === 'allowlist'"
-            label="群组白名单 (groupAllowFrom)"
-            hint="chat_id 列表，逗号分隔"
-            class="col-span-2"
-          >
-            <UInput v-model="feishuGlobal.groupAllowFromRaw" class="w-full" placeholder="oc_xxx, oc_yyy" />
-          </UFormField>
-        </div>
-      </UCard>
-
-      <!-- ③ 行为与性能 -->
-      <UCard>
-        <template #header>
-          <div class="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
-            <UIcon name="i-heroicons-bolt" class="text-primary-500 w-5 h-5" />
-            行为与性能
-          </div>
-        </template>
-        <div class="grid grid-cols-2 gap-6 items-start">
-          <UFormField label="流式卡片输出 (streaming)" hint="机器人实时更新卡片内容，边生成边显示">
-            <div class="flex items-center gap-3 mt-1">
-              <USwitch v-model="feishuGlobal.streaming" size="md" />
-              <span class="text-sm text-gray-500">{{ feishuGlobal.streaming ? '开启' : '关闭' }}</span>
-            </div>
-          </UFormField>
-          <UFormField label="块级流式 (blockStreaming)" hint="按段落块更新卡片，需开启流式输出">
-            <div class="flex items-center gap-3 mt-1">
-              <USwitch v-model="feishuGlobal.blockStreaming" size="md" :disabled="!feishuGlobal.streaming" />
-              <span class="text-sm" :class="!feishuGlobal.streaming ? 'text-gray-300' : 'text-gray-500'">
-                {{ !feishuGlobal.streaming ? '（依赖流式输出）' : feishuGlobal.blockStreaming ? '开启' : '关闭' }}
-              </span>
-            </div>
-          </UFormField>
-          <UFormField label="打字指示器 (typingIndicator)" :hint='`显示"正在输入"，关闭可减少 API 调用`'>
-            <div class="flex items-center gap-3 mt-1">
-              <USwitch v-model="feishuGlobal.typingIndicator" size="md" />
-              <span class="text-sm text-gray-500">{{ feishuGlobal.typingIndicator ? '开启' : '关闭' }}</span>
-            </div>
-          </UFormField>
-          <UFormField label="拉取发送者资料 (resolveSenderNames)" hint="获取用户名称，关闭可减少 API 调用">
-            <div class="flex items-center gap-3 mt-1">
-              <USwitch v-model="feishuGlobal.resolveSenderNames" size="md" />
-              <span class="text-sm text-gray-500">{{ feishuGlobal.resolveSenderNames ? '开启' : '关闭' }}</span>
-            </div>
-          </UFormField>
-          <UFormField label="消息引用模式 (replyToMode)" hint="回复是否引用原消息；启用流式卡片时此项无效">
-            <USelect v-model="feishuGlobal.replyToMode" :items="replyToModeOptions" class="w-full" />
-          </UFormField>
-          <div />
-          <UFormField label="消息分块大小 (textChunkLimit)" hint="出站文本分块字符数，默认 2000">
-            <UInput v-model="feishuGlobal.textChunkLimit" type="number" class="w-full" placeholder="2000" />
-          </UFormField>
-          <UFormField label="媒体大小限制 (mediaMaxMb)" hint="上传/下载媒体 MB 上限，默认 30">
-            <UInput v-model="feishuGlobal.mediaMaxMb" type="number" class="w-full" placeholder="30" />
-          </UFormField>
-        </div>
-      </UCard>
-
-      <!-- Bot 账号列表 -->
-      <div>
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-            <UIcon name="i-heroicons-user-group" class="text-primary-500 w-5 h-5" />
-            Bot 账号管理
-          </h2>
-          <UButton
-            color="primary"
-            variant="soft"
-            icon="i-heroicons-plus"
-            size="sm"
-            @click="openAddBotModal"
-          >
-            新增 Bot
-          </UButton>
         </div>
 
-        <div class="grid gap-4">
-          <UCard
-            v-for="(bot, accountId) in accounts"
-            :key="accountId"
-            class="group"
-          >
-            <div class="flex items-start justify-between gap-4">
-              <div class="flex-1 grid grid-cols-2 gap-4 items-start">
-                <UFormField :label="`名称 (${accountId})`">
-                  <UInput v-model="bot.name" class="w-full" placeholder="Bot 展示名称（UI 用）" />
-                </UFormField>
-                <UFormField label="Bot 名称 (botName)" hint="飞书应用内机器人名称">
-                  <UInput v-model="bot.botName" class="w-full" placeholder="如：我的AI助手" />
-                </UFormField>
-
-                <UFormField label="App ID">
-                  <UInput v-model="bot.appId" class="w-full" placeholder="cli_xxxxxxxx" />
-                </UFormField>
-                <UFormField label="App Secret">
-                  <UInput
-                    v-model="bot.appSecret"
-                    :type="showSecrets[accountId as string] ? 'text' : 'password'"
-                    class="w-full"
-                    placeholder="App Secret"
-                  >
-                    <template #trailing>
-                      <UButton
-                        color="neutral"
-                        variant="ghost"
-                        size="xs"
-                        :icon="showSecrets[accountId as string] ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'"
-                        @click="toggleSecret(accountId as string)"
-                      />
-                    </template>
-                  </UInput>
-                </UFormField>
-
-                <UFormField label="账号域名覆盖" hint="不填则继承全局设置">
-                  <USelect
-                    :model-value="bot.domain || '__inherit__'"
-                    :items="[{label:'继承全局', value:'__inherit__'}, ...domainOptions]"
-                    class="w-full"
-                    @update:model-value="(v: string) => bot.domain = v === '__inherit__' ? undefined : v"
-                  />
-                </UFormField>
-                <UFormField
-                  label="绑定 Agent"
-                  :hint="agentList.length <= 1 ? '单 Agent 无需绑定，消息自动路由到默认 Agent' : `共 ${agentList.length} 个 Agent，不绑定则走默认 Agent`"
-                >
-                  <USelect
-                    :model-value="getBoundAgentId(accountId as string) || '__none__'"
-                    :items="agentSelectOptions"
-                    class="w-full"
-                    @update:model-value="(val: string) => setBoundAgent(accountId as string, val)"
-                  />
-                </UFormField>
-
-                <UFormField label="启用此账号">
-                  <USwitch v-model="bot.enabled" />
-                </UFormField>
+        <div v-if="activeTab === 'global'" class="space-y-6">
+          <!-- ① 基础配置 -->
+          <UCard>
+            <template #header>
+              <div class="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
+                <UIcon name="i-heroicons-adjustments-horizontal" class="text-primary-500 w-5 h-5" />
+                基础配置
               </div>
-
-              <UButton
-                color="error"
-                variant="ghost"
-                icon="i-heroicons-trash"
-                size="sm"
-                class="mt-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                @click="deleteBot(accountId as string)"
-              />
+            </template>
+            <div class="grid gap-6 md:grid-cols-2 items-start">
+              <UFormField label="启用飞书">
+                <div class="flex items-center gap-3 mt-1">
+                  <USwitch v-model="feishuGlobal.enabled" size="md" />
+                  <span class="text-sm text-gray-500">{{ feishuGlobal.enabled ? '已启用' : '已禁用' }}</span>
+                </div>
+              </UFormField>
+              <UFormField label="域名">
+                <USelect v-model="feishuGlobal.domain" :items="domainOptions" class="w-full" />
+              </UFormField>
+              <UFormField label="连接模式">
+                <USelect v-model="feishuGlobal.connectionMode" :items="connectionModeOptions" class="w-full" />
+              </UFormField>
+              <UFormField label="默认出站账号" hint="多 Bot 时指定默认 accountId">
+                <UInput v-model="feishuGlobal.defaultAccount" placeholder="如 main_bot" class="w-full" />
+              </UFormField>
+              <template v-if="feishuGlobal.connectionMode === 'webhook'">
+                <UFormField label="Verification Token" hint="Webhook 模式必填">
+                  <UInput v-model="feishuGlobal.verificationToken" type="password" class="w-full" placeholder="校验令牌" />
+                </UFormField>
+                <UFormField label="Webhook 监听地址" hint="默认 127.0.0.1">
+                  <UInput v-model="feishuGlobal.webhookHost" class="w-full" placeholder="127.0.0.1" />
+                </UFormField>
+                <UFormField label="Webhook 端口" hint="默认 3000">
+                  <UInput v-model="feishuGlobal.webhookPort" type="number" class="w-full" placeholder="3000" />
+                </UFormField>
+                <UFormField label="Webhook 路径" hint="默认 /feishu/events">
+                  <UInput v-model="feishuGlobal.webhookPath" class="w-full" placeholder="/feishu/events" />
+                </UFormField>
+              </template>
             </div>
           </UCard>
 
-          <div v-if="Object.keys(accounts).length === 0" class="text-center py-8 text-gray-400">
-            暂无 Bot 账号，点击「新增 Bot」添加
+          <!-- ② 访问控制 -->
+          <UCard>
+            <template #header>
+              <div class="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
+                <UIcon name="i-heroicons-shield-check" class="text-primary-500 w-5 h-5" />
+                访问控制
+              </div>
+            </template>
+            <div class="grid gap-6 md:grid-cols-2 items-start">
+              <UFormField label="私聊策略 (dmPolicy)">
+                <USelect v-model="feishuGlobal.dmPolicy" :items="dmPolicyOptions" class="w-full" />
+              </UFormField>
+              <UFormField label="群组策略 (groupPolicy)">
+                <USelect v-model="feishuGlobal.groupPolicy" :items="groupPolicyOptions" class="w-full" />
+              </UFormField>
+              <UFormField label="私聊白名单 (allowFrom)" hint="open_id 列表，逗号分隔；* 表示允许所有人" class="md:col-span-2">
+                <UInput v-model="feishuGlobal.allowFromRaw" class="w-full" placeholder="ou_xxx, ou_yyy，或填 * 允许所有人" />
+              </UFormField>
+              <UFormField
+                v-if="feishuGlobal.groupPolicy === 'allowlist'"
+                label="群组白名单 (groupAllowFrom)"
+                hint="chat_id 列表，逗号分隔"
+                class="md:col-span-2"
+              >
+                <UInput v-model="feishuGlobal.groupAllowFromRaw" class="w-full" placeholder="oc_xxx, oc_yyy" />
+              </UFormField>
+            </div>
+          </UCard>
+
+          <!-- ③ 行为与性能 -->
+          <UCard>
+            <template #header>
+              <div class="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
+                <UIcon name="i-heroicons-bolt" class="text-primary-500 w-5 h-5" />
+                行为与性能
+              </div>
+            </template>
+            <div class="grid gap-6 md:grid-cols-2 items-start">
+              <UFormField label="流式卡片输出 (streaming)" hint="机器人实时更新卡片内容，边生成边显示">
+                <div class="flex items-center gap-3 mt-1">
+                  <USwitch v-model="feishuGlobal.streaming" size="md" />
+                  <span class="text-sm text-gray-500">{{ feishuGlobal.streaming ? '开启' : '关闭' }}</span>
+                </div>
+              </UFormField>
+              <UFormField label="块级流式 (blockStreaming)" hint="按段落块更新卡片，需开启流式输出">
+                <div class="flex items-center gap-3 mt-1">
+                  <USwitch v-model="feishuGlobal.blockStreaming" size="md" :disabled="!feishuGlobal.streaming" />
+                  <span class="text-sm" :class="!feishuGlobal.streaming ? 'text-gray-300' : 'text-gray-500'">
+                    {{ !feishuGlobal.streaming ? '（依赖流式输出）' : feishuGlobal.blockStreaming ? '开启' : '关闭' }}
+                  </span>
+                </div>
+              </UFormField>
+              <UFormField label="打字指示器 (typingIndicator)" :hint='`显示"正在输入"，关闭可减少 API 调用`'>
+                <div class="flex items-center gap-3 mt-1">
+                  <USwitch v-model="feishuGlobal.typingIndicator" size="md" />
+                  <span class="text-sm text-gray-500">{{ feishuGlobal.typingIndicator ? '开启' : '关闭' }}</span>
+                </div>
+              </UFormField>
+              <UFormField label="拉取发送者资料 (resolveSenderNames)" hint="获取用户名称，关闭可减少 API 调用">
+                <div class="flex items-center gap-3 mt-1">
+                  <USwitch v-model="feishuGlobal.resolveSenderNames" size="md" />
+                  <span class="text-sm text-gray-500">{{ feishuGlobal.resolveSenderNames ? '开启' : '关闭' }}</span>
+                </div>
+              </UFormField>
+              <UFormField label="消息引用模式 (replyToMode)" hint="回复是否引用原消息；启用流式卡片时此项无效">
+                <USelect v-model="feishuGlobal.replyToMode" :items="replyToModeOptions" class="w-full" />
+              </UFormField>
+              <div class="hidden md:block" />
+              <UFormField label="消息分块大小 (textChunkLimit)" hint="出站文本分块字符数，默认 2000">
+                <UInput v-model="feishuGlobal.textChunkLimit" type="number" class="w-full" placeholder="2000" />
+              </UFormField>
+              <UFormField label="媒体大小限制 (mediaMaxMb)" hint="上传/下载媒体 MB 上限，默认 30">
+                <UInput v-model="feishuGlobal.mediaMaxMb" type="number" class="w-full" placeholder="30" />
+              </UFormField>
+            </div>
+          </UCard>
+        </div>
+
+        <!-- Bot 账号列表 -->
+        <div v-else class="space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+              <UIcon name="i-heroicons-user-group" class="text-primary-500 w-5 h-5" />
+              Bot 账号管理
+            </h2>
+            <UButton
+              color="primary"
+              variant="soft"
+              icon="i-heroicons-plus"
+              size="sm"
+              @click="openAddBotModal"
+            >
+              新增 Bot
+            </UButton>
+          </div>
+
+          <div class="grid gap-4">
+            <UCard
+              v-for="(bot, accountId) in accounts"
+              :key="accountId"
+              class="group"
+            >
+              <div class="flex items-start justify-between gap-4">
+                <div class="flex-1 grid gap-4 2xl:grid-cols-2 items-start">
+                  <UFormField :label="`名称 (${accountId})`">
+                    <UInput v-model="bot.name" class="w-full" placeholder="Bot 展示名称（UI 用）" />
+                  </UFormField>
+                  <UFormField label="Bot 名称 (botName)" hint="飞书应用内机器人名称">
+                    <UInput v-model="bot.botName" class="w-full" placeholder="如：我的AI助手" />
+                  </UFormField>
+
+                  <UFormField label="App ID">
+                    <UInput v-model="bot.appId" class="w-full" placeholder="cli_xxxxxxxx" />
+                  </UFormField>
+                  <UFormField label="App Secret">
+                    <UInput
+                      v-model="bot.appSecret"
+                      :type="showSecrets[accountId as string] ? 'text' : 'password'"
+                      class="w-full"
+                      placeholder="App Secret"
+                    >
+                      <template #trailing>
+                        <UButton
+                          color="neutral"
+                          variant="ghost"
+                          size="xs"
+                          :icon="showSecrets[accountId as string] ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'"
+                          @click="toggleSecret(accountId as string)"
+                        />
+                      </template>
+                    </UInput>
+                  </UFormField>
+
+                  <UFormField label="账号域名覆盖" hint="不填则继承全局设置">
+                    <USelect
+                      :model-value="bot.domain || '__inherit__'"
+                      :items="[{label:'继承全局', value:'__inherit__'}, ...domainOptions]"
+                      class="w-full"
+                      @update:model-value="(v: string) => bot.domain = v === '__inherit__' ? undefined : v"
+                    />
+                  </UFormField>
+                  <UFormField
+                    label="绑定 Agent"
+                    :hint="agentList.length <= 1 ? '单 Agent 无需绑定，消息自动路由到默认 Agent' : `共 ${agentList.length} 个 Agent，不绑定则走默认 Agent`"
+                  >
+                    <USelect
+                      :model-value="getBoundAgentId(accountId as string) || '__none__'"
+                      :items="agentSelectOptions"
+                      class="w-full"
+                      @update:model-value="(val: string) => setBoundAgent(accountId as string, val)"
+                    />
+                  </UFormField>
+
+                  <UFormField label="启用此账号" class="2xl:col-span-2">
+                    <USwitch v-model="bot.enabled" />
+                  </UFormField>
+                </div>
+
+                <UButton
+                  color="error"
+                  variant="ghost"
+                  icon="i-heroicons-trash"
+                  size="sm"
+                  class="mt-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                  @click="deleteBot(accountId as string)"
+                />
+              </div>
+            </UCard>
+
+            <div v-if="Object.keys(accounts).length === 0" class="text-center py-8 text-gray-400">
+              暂无 Bot 账号，点击「新增 Bot」添加
+            </div>
           </div>
         </div>
       </div>
@@ -343,6 +370,7 @@ const loading = ref(true)
 const saving = ref(false)
 const systemOk = ref(false)
 const showAddBotModal = ref(false)
+const activeTab = ref<'global' | 'bots'>('global')
 
 const rawConfig = ref<OpenclawConfig>({})
 

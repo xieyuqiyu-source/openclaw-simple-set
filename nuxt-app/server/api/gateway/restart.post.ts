@@ -1,10 +1,24 @@
 import { defineEventHandler, createError } from 'h3'
 import fs from 'fs'
+import os from 'os'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { resolveOpenclawPaths, readOpenclawConfig, getTokenFromHeader, getSavedGatewayToken } from '../../utils/openclaw'
 
 const execFileAsync = promisify(execFile)
+
+function buildGatewayCommandEnv() {
+  const env = { ...process.env }
+  const uid = typeof process.getuid === 'function' ? process.getuid() : 0
+  const runtimeDir = env.XDG_RUNTIME_DIR || `/run/user/${uid}`
+
+  env.HOME = env.HOME || os.homedir()
+  env.USER = env.USER || os.userInfo().username
+  env.XDG_RUNTIME_DIR = runtimeDir
+  env.DBUS_SESSION_BUS_ADDRESS = env.DBUS_SESSION_BUS_ADDRESS || `unix:path=${runtimeDir}/bus`
+
+  return env
+}
 
 export default defineEventHandler(async (event) => {
   const token = getTokenFromHeader(event)
@@ -25,7 +39,7 @@ export default defineEventHandler(async (event) => {
   try {
     const { stdout, stderr } = await execFileAsync('openclaw', ['gateway', 'restart'], {
       timeout: 30000,
-      env: { ...process.env }
+      env: buildGatewayCommandEnv()
     })
     return {
       success: true,

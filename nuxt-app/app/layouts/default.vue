@@ -193,6 +193,7 @@ const restartSuccess = ref(false)
 
 const navItems = [
   { to: '/feishu', icon: 'i-heroicons-chat-bubble-left-right', label: '飞书配置' },
+  { to: '/telegram', icon: 'i-simple-icons-telegram', label: 'Telegram 配置' },
   { to: '/agents', icon: 'i-heroicons-cpu-chip', label: 'Agents' },
   { to: '/workspace', icon: 'i-heroicons-rectangle-stack', label: 'Workspace' },
   { to: '/promo', icon: 'i-heroicons-megaphone', label: '宣传海报' },
