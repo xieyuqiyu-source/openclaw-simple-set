@@ -1,2 +1,46 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
+
+:root {
+  --brand-sans: "Avenir Next", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --brand-display: "Georgia", "Times New Roman", "Songti SC", serif;
+  --brand-ink: #0f172a;
+  --brand-muted: #475569;
+  --brand-surface: #f8fafc;
+}
+
+html {
+  background: var(--brand-surface);
+  font-family: var(--brand-sans);
+}
+
+body {
+  color: var(--brand-ink);
+  font-family: var(--brand-sans);
+}
+
+.font-brand-display {
+  font-family: var(--brand-display);
+}
+
+.font-brand-sans {
+  font-family: var(--brand-sans);
+}
+
+.text-brand-muted {
+  color: var(--brand-muted);
+}
+
+.promo-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-position: center;
+  background-size: 36px 36px;
+}
+
+.poster-shell {
+  box-shadow:
+    0 24px 60px rgba(15, 23, 42, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}

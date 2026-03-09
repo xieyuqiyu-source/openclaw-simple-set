@@ -1,14 +1,11 @@
 <template>
   <UApp>
     <div class="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-950">
-      <!-- 顶部 Header -->
       <header class="sticky top-0 z-50 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm">
         <div class="flex items-center justify-between px-6 h-16">
-          <!-- Logo + 项目名 -->
           <div class="flex items-center gap-3">
             <UIcon name="i-heroicons-cog-6-tooth" class="text-primary-500 w-6 h-6" />
             <span class="font-bold text-lg text-gray-900 dark:text-white">OpenclawSet</span>
-            <!-- 系统环境标识 -->
             <UBadge
               v-if="systemInfo"
               :label="systemInfo.osType"
@@ -25,9 +22,7 @@
             />
           </div>
 
-          <!-- 右侧操作区 -->
           <div class="flex items-center gap-4">
-            <!-- Gateway 状态 -->
             <div class="flex items-center gap-2 text-sm">
               <span
                 class="w-2.5 h-2.5 rounded-full"
@@ -39,7 +34,6 @@
               </span>
             </div>
 
-            <!-- 重启按钮 -->
             <UButton
               color="warning"
               variant="soft"
@@ -51,7 +45,16 @@
               重启 Gateway
             </UButton>
 
-            <!-- 退出登录 -->
+            <UButton
+              to="/promo"
+              color="primary"
+              variant="soft"
+              icon="i-heroicons-megaphone"
+              size="sm"
+            >
+              宣传页
+            </UButton>
+
             <UButton
               color="neutral"
               variant="ghost"
@@ -64,7 +67,6 @@
       </header>
 
       <div class="flex flex-1 overflow-hidden">
-        <!-- 左侧导航 -->
         <aside class="w-52 shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 pt-4 flex flex-col gap-1 px-3">
           <p class="text-xs text-gray-400 uppercase font-semibold px-2 mb-1">配置管理</p>
           <UButton
@@ -80,7 +82,6 @@
             size="sm"
           />
 
-          <!-- 目录结构 -->
           <div v-if="scanResult" class="mt-4">
             <p class="text-xs text-gray-400 uppercase font-semibold px-2 mb-1">目录扫描</p>
             <div class="px-2 text-xs text-gray-500 dark:text-gray-400 space-y-0.5">
@@ -96,14 +97,12 @@
           </div>
         </aside>
 
-        <!-- 右侧内容区 -->
         <main class="flex-1 overflow-auto p-8">
           <slot />
         </main>
       </div>
     </div>
 
-    <!-- 重启确认 Modal -->
     <UModal v-model:open="showRestartModal">
       <template #content>
         <div class="p-6 space-y-4">
@@ -171,6 +170,12 @@ interface ApiResponse<T> {
   data: T
 }
 
+interface GatewayHealth {
+  online: boolean
+  host: string
+  port: number | null
+}
+
 const route = useRoute()
 const router = useRouter()
 
@@ -190,6 +195,7 @@ const navItems = [
   { to: '/feishu', icon: 'i-heroicons-chat-bubble-left-right', label: '飞书配置' },
   { to: '/agents', icon: 'i-heroicons-cpu-chip', label: 'Agents' },
   { to: '/workspace', icon: 'i-heroicons-rectangle-stack', label: 'Workspace' },
+  { to: '/promo', icon: 'i-heroicons-megaphone', label: '宣传海报' },
 ]
 
 async function loadSystemInfo() {
@@ -208,18 +214,9 @@ async function loadScan() {
 
 async function checkGatewayStatus() {
   try {
-    const configRes = await apiGet<ApiResponse<Record<string, unknown>>>('/api/config/read')
-    const port = (configRes.data?.gateway as Record<string, unknown>)?.port as number
-    if (port) {
-      gatewayPort.value = port
-      // 探测端口可达性通过请求 health 接口
-      try {
-        await $fetch(`/api/gateway/health`, { timeout: 2000 }).catch(() => null)
-        gatewayOnline.value = true
-      } catch {
-        gatewayOnline.value = false
-      }
-    }
+    const res = await apiGet<ApiResponse<GatewayHealth>>('/api/gateway/health')
+    gatewayPort.value = res.data?.port ?? null
+    gatewayOnline.value = Boolean(res.data?.online)
   } catch { /* ignore */ }
 }
 
@@ -259,9 +256,7 @@ function logout() {
   router.push('/login')
 }
 
-onMounted(() => {
-  loadSystemInfo()
-  loadScan()
-  checkGatewayStatus()
+onMounted(async () => {
+  await Promise.all([loadSystemInfo(), loadScan(), checkGatewayStatus()])
 })
 </script>

@@ -1,7 +1,7 @@
 import os from 'os'
 import path from 'path'
 import fs from 'fs'
-import type { H3Event } from 'h3'
+import { createError, type H3Event } from 'h3'
 
 function normalizeEnvPath(raw: unknown): string {
   if (typeof raw !== 'string') return ''
@@ -91,4 +91,27 @@ export function getSavedGatewayToken(config: Record<string, unknown>): string {
   const gateway = (config.gateway as Record<string, unknown>) ?? {}
   const auth = (gateway.auth as Record<string, unknown>) ?? {}
   return (auth.token as string) ?? ''
+}
+
+export function requireAuthorizedConfig(event: H3Event) {
+  const token = getTokenFromHeader(event)
+  const { openclawDir, configFile } = resolveOpenclawPaths()
+
+  if (!fs.existsSync(configFile)) {
+    throw createError({ statusCode: 404, message: 'openclaw.json 不存在' })
+  }
+
+  let config: Record<string, unknown>
+  try {
+    config = readOpenclawConfig(configFile)
+  } catch {
+    throw createError({ statusCode: 500, message: '配置文件解析失败' })
+  }
+
+  const savedToken = getSavedGatewayToken(config)
+  if (savedToken && token !== savedToken) {
+    throw createError({ statusCode: 401, message: '未授权' })
+  }
+
+  return { openclawDir, configFile, config }
 }
