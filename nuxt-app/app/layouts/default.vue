@@ -152,6 +152,7 @@ import { apiGet, apiPost } from '~/composables/useApi'
 
 interface SystemInfo {
   osType: string
+  systemName?: string
   openclawDir: string
   openclawDirExists: boolean
   configFileExists: boolean
@@ -198,6 +199,10 @@ const navItems = [
   { to: '/workspace', icon: 'i-heroicons-rectangle-stack', label: 'Workspace' },
   { to: '/promo', icon: 'i-heroicons-megaphone', label: '宣传海报' },
 ]
+
+useHead(() => ({
+  title: systemInfo.value?.systemName?.trim() || 'OpenclawSet'
+}))
 
 async function loadSystemInfo() {
   try {

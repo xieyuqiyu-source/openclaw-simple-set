@@ -13,6 +13,7 @@ export default defineEventHandler(() => {
     data: {
       osType,
       platform,
+      systemName: os.hostname(),
       homeDir,
       openclawDir,
       openclawDirExists: fs.existsSync(openclawDir),
